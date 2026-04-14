@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scribe – Utterance Alignment Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+
+:root{
+  --bg:#eef2f7;
+  --surface:#ffffff;
+  --border:#dde3ec;
+  --text:#1e293b;
+  --muted:#64748b;
+  --light:#f8fafc;
+}
+
+body{
+  font-family:'Nunito',sans-serif;
+  background:var(--bg);
+  height:100vh;
+  display:flex;flex-direction:column;
+  overflow:hidden;color:var(--text);
+}
+
+/* ── HEADER (identical to Elicit) ── */
+.elicit-header{text-align:center;padding:7px 0 3px;flex-shrink:0;}
+.elicit-header h1{font-family:"Patrick Hand",cursive;font-size:28px;color:#1e293b;letter-spacing:.5px;}
+.wave-line{
+  height:5px;
+  background:repeating-linear-gradient(
+    90deg,
+    transparent, transparent 5px,
+    rgba(22,163,74,.3) 5px, rgba(22,163,74,.3) 7px,
+    transparent 7px, transparent 12px,
+    rgba(234,88,12,.3) 12px, rgba(234,88,12,.3) 14px,
+    transparent 14px, transparent 19px,
+    rgba(2,132,199,.3) 19px, rgba(2,132,199,.3) 21px,
+    transparent 21px, transparent 26px
+  );
+}
+
+/* ── LAYOUT ── */
+.body-row{flex:1;display:flex;overflow:hidden;position:relative;}
+
+/* ── STEP RAIL ── */
+.step-rail{
+  display:flex;flex-direction:column;justify-content:center;
+  gap:10px;padding:8px 0 8px 6px;
+  flex-shrink:0;z-index:10;position:relative;background:none;
+}
+.step-btn{
+  width:38px;height:38px;border-radius:50%;border:2px solid #1e293b;
+  background:#1e293b;color:white;
+  font-family:'Patrick Hand',cursive;font-weight:800;font-size:18px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:transform .18s,opacity .18s;position:relative;flex-shrink:0;
+}
+.step-btn:hover{transform:scale(1.10);}
+.step-btn.active{outline:3px solid #1e293b;outline-offset:3px;}
+.step-btn .dot{
+  position:absolute;top:1px;right:1px;
+  width:9px;height:9px;border-radius:50%;
+  background:#10b981;border:1.5px solid white;display:none;
+}
+.step-btn.has-data .dot{display:block;}
+.rail-divider{height:1px;background:var(--border);margin:2px 4px;}
+.step-btn-outline{
+  width:auto;padding:0 12px;height:38px;border-radius:20px;font-size:13px;
+  font-family:'Patrick Hand',cursive;font-weight:700;
+  background:white;color:#1e293b;border:2px solid #1e293b;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:transform .18s;
+}
+.step-btn-outline:hover{transform:scale(1.05);}
+
+/* ── SLIDE PANELS ── */
+.slide-panel{
+  position:fixed;top:0;width:280px;background:white;
+  border-radius:10px;border:2px solid #1e293b;padding:14px;
+  z-index:100;opacity:0;pointer-events:none;
+  transform:translateX(-6px);
+  transition:opacity .2s ease,transform .2s ease;
+}
+.slide-panel.open{opacity:1;pointer-events:all;transform:translateX(0);}
+.panel-label{font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;margin-bottom:10px;color:#1e293b;}
+.meta-field{margin-bottom:7px;}
+.meta-label{font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.06em;color:#64748b;margin-bottom:2px;display:block;}
+.meta-input{
+  width:100%;padding:5px 9px;border:1.5px solid var(--border);
+  border-radius:8px;font-size:12px;font-family:'Nunito',sans-serif;
+  outline:none;transition:border-color .2s;color:var(--text);background:white;
+}
+.meta-input:focus{border-color:#93c5fd;}
+.meta-input::placeholder{color:#b0bec5;}
+.meta-input-ro{
+  width:100%;padding:5px 9px;border:1.5px solid var(--border);
+  border-radius:8px;font-size:11px;font-family:'Nunito',sans-serif;
+  color:var(--muted);background:white;outline:none;
+  transition:border-color .2s;cursor:text;
+}
+.meta-input-ro:focus{border-color:#93c5fd;color:var(--text);}
+.upload-zone{
+  border:2px dashed #bfdbfe;border-radius:10px;
+  padding:14px 10px;text-align:center;background:#f0f9ff;
+  cursor:pointer;transition:background .2s,border-color .2s;display:block;
+}
+.upload-zone:hover{background:#dbeafe;border-color:#60a5fa;}
+.upload-zone .up-icon{font-size:26px;margin-bottom:4px;}
+.upload-zone p{font-size:12px;color:#1d4ed8;font-weight:600;}
+.upload-zone small{font-size:10px;color:#64748b;}
+.upload-zone input{display:none;}
+.file-status{margin-top:8px;font-size:12px;color:var(--muted);text-align:center;min-height:16px;}
+.instr-body{font-size:12px;color:#374151;line-height:1.7;}
+.instr-body .step-row{display:flex;gap:8px;margin-bottom:9px;align-items:flex-start;}
+.instr-body .num{
+  width:8px;height:8px;border-radius:50%;
+  background:#1e293b;flex-shrink:0;margin-top:6px;font-size:0;
+}
+.instr-body em{font-style:italic;color:#1e293b;}
+.instr-tip{margin-top:10px;padding:8px;background:#f1f5f9;border-radius:8px;font-size:11px;color:#475569;}
+
+/* ── OVERLAY ── */
+#overlay{position:fixed;inset:0;z-index:50;display:none;}
+#overlay.active{display:block;}
+
+/* ── MAIN CONTENT ── */
+.main-content{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:6px 12px 8px 6px;overflow:hidden;
+}
+.viewer{
+  width:100%;max-width:900px;height:100%;
+  background:white;border-radius:18px;
+  box-shadow:0 6px 28px rgba(0,0,0,.09);
+  border:2px solid #1e293b;
+  padding:8px 12px 10px;
+  display:flex;flex-direction:column;gap:6px;overflow:hidden;
+}
+
+/* ── SESSION BAR ── */
+.session-bar{display:flex;align-items:center;gap:10px;min-height:28px;flex-shrink:0;}
+.session-name{font-size:13px;font-weight:700;color:var(--muted);}
+.session-name span{color:var(--text);}
+.file-badge{
+  background:var(--light);border:1px solid var(--border);
+  padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700;color:var(--muted);
+}
+.export-btn{
+  margin-left:auto;background:#0284c7;color:#000000;
+  border:2.5px solid #000000;border-radius:20px;
+  padding:0 18px;height:32px;font-size:14px;font-weight:700;
+  font-family:'Patrick Hand',cursive;cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+  transition:background .15s,opacity .15s;
+}
+.export-btn:disabled{opacity:.35;cursor:default;}
+.export-btn:not(:disabled):hover{background:#0369a1;}
+
+/* ── WAVEFORM AREA ── */
+.waveform-wrap{
+  position:relative;flex-shrink:0;
+  border:1.5px solid var(--border);border-radius:10px;
+  background:var(--light);overflow:hidden;height:80px;
+}
+.waveform-empty{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:var(--muted);font-style:italic;
+}
+#waveformCanvas{
+  width:100%;height:100%;cursor:crosshair;display:none;
+}
+.playhead{
+  position:absolute;top:0;bottom:0;width:2px;
+  background:#dc2626;pointer-events:none;display:none;
+  transition:left .05s linear;
+}
+.time-display{
+  position:absolute;bottom:4px;right:8px;
+  font-size:10px;font-weight:700;color:var(--muted);
+  font-family:'Nunito',sans-serif;pointer-events:none;
+}
+
+/* ── TRANSPORT BAR ── */
+.transport-bar{
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+}
+.tBtn{
+  border-radius:20px;padding:0 18px;height:38px;font-weight:700;
+  cursor:pointer;font-size:16px;font-family:'Patrick Hand',cursive;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:background .15s,opacity .15s;border:2.5px solid #000000;color:#000000;
+}
+.tBtn:disabled{opacity:.35;cursor:default;}
+#playPauseBtn{background:#16a34a;}
+#playPauseBtn:not(:disabled):hover{background:#15803d;}
+#stopTransBtn{background:#ea580c;}
+#stopTransBtn:not(:disabled):hover{background:#c2410c;}
+#markBtn{background:#d97706;}
+#markBtn:not(:disabled):hover{background:#b45309;}
+#markBtn.marking-offset{background:#7c3aed;}
+#markBtn.marking-offset:not(:disabled):hover{background:#6d28d9;}
+.transport-time{
+  font-size:13px;font-weight:700;color:var(--muted);
+  font-family:'Nunito',sans-serif;margin-left:4px;min-width:80px;
+}
+.kbd-hint{
+  margin-left:auto;font-size:10px;color:var(--muted);
+  font-family:'Nunito',sans-serif;
+}
+
+/* ── UTTERANCE TABLE ── */
+.utt-wrap{flex:1;overflow-y:auto;min-height:0;}
+.utt-wrap::-webkit-scrollbar{width:4px;}
+.utt-wrap::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px;}
+.utt-table{width:100%;border-collapse:collapse;}
+.utt-table th{
+  font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--muted);padding:4px 6px;border-bottom:1.5px solid var(--border);
+  position:sticky;top:0;background:white;z-index:2;text-align:left;
+}
+.utt-table td{
+  padding:3px 4px;border-bottom:1px solid var(--border);
+  font-size:12px;vertical-align:middle;
+}
+.utt-table tr.active-row td{background:#eff6ff;}
+.utt-table tr:hover td{background:#f8fafc;}
+
+/* Speaker input */
+.spk-input{
+  padding:3px 6px;border:1.5px solid var(--border);border-radius:6px;
+  font-size:11px;font-family:'Nunito',sans-serif;color:var(--text);
+  background:white;outline:none;width:52px;text-transform:uppercase;
+  transition:border-color .15s;
+}
+.spk-input:focus{border-color:#93c5fd;}
+
+/* Transcript input */
+.utt-input{
+  width:100%;padding:3px 6px;border:1.5px solid var(--border);border-radius:6px;
+  font-size:12px;font-family:'Nunito',sans-serif;
+  color:var(--text);outline:none;transition:border-color .15s;background:white;
+}
+.utt-input:focus{border-color:#93c5fd;}
+
+/* Editable timestamp fields */
+.ts-wrap{display:flex;flex-direction:column;gap:2px;}
+.ts-edit{
+  width:72px;padding:2px 5px;border:1.5px solid var(--border);border-radius:5px;
+  font-size:10px;font-family:'Courier New',monospace;color:var(--muted);
+  background:white;outline:none;transition:border-color .15s;
+}
+.ts-edit:focus{border-color:#93c5fd;color:var(--text);}
+.ts-edit.set{color:#059669;border-color:#a7f3d0;}
+.ts-edit.set:focus{border-color:#059669;}
+
+/* Action buttons */
+.row-btn{
+  background:none;border:none;cursor:pointer;padding:2px 5px;
+  font-size:13px;border-radius:4px;transition:background .1s;color:var(--muted);
+}
+.row-btn:hover{background:#f1f5f9;color:var(--text);}
+.row-btn.play-seg{color:#7c3aed;}
+.row-btn.del-row{color:#dc2626;}
+.row-btn.up-btn,.row-btn.dn-btn{font-size:11px;color:#94a3b8;}
+.row-btn.up-btn:hover,.row-btn.dn-btn:hover{color:var(--text);}
+
+/* ── ADD UTTERANCE BAR ── */
+.add-bar{
+  display:flex;gap:6px;align-items:center;flex-shrink:0;padding-top:4px;
+  border-top:1.5px solid var(--border);
+}
+.add-btn{
+  background:#1e293b;color:white;border:2.5px solid #1e293b;
+  border-radius:20px;padding:0 16px;height:34px;
+  font-size:14px;font-family:'Patrick Hand',cursive;font-weight:700;
+  cursor:pointer;transition:background .15s;white-space:nowrap;
+}
+.add-btn:hover{background:#334155;}
+.add-btn:disabled{opacity:.35;cursor:default;}
+.utt-counter{font-size:11px;color:var(--muted);margin-left:4px;}
+
+/* ── RESTORE NOTICE ── */
+.restore-notice{
+  background:#fefce8;border:1.5px solid #fde68a;border-radius:8px;
+  padding:7px 12px;font-size:11px;color:#92400e;
+  display:none;align-items:center;gap:8px;flex-shrink:0;
+}
+.restore-notice.show{display:flex;}
+.restore-notice button{
+  margin-left:auto;background:none;border:none;
+  font-size:11px;color:#92400e;cursor:pointer;text-decoration:underline;
+  font-family:'Nunito',sans-serif;
+}
+
+/* ── AUTOSAVE TOAST ── */
+.autosave-toast{
+  position:fixed;bottom:28px;right:16px;
+  background:#1e293b;color:white;font-size:11px;font-weight:600;
+  padding:5px 14px;border-radius:20px;
+  opacity:0;pointer-events:none;transition:opacity .3s;z-index:200;
+}
+.autosave-toast.show{opacity:1;}
+/* ── FOOTER ── */
+.scribe-footer{
+  text-align:center;font-size:11px;color:var(--muted);
+  padding:3px 0 4px;flex-shrink:0;font-family:'Nunito',sans-serif;
+}
+.scribe-footer a{color:var(--muted);text-decoration:none;}
+.scribe-footer a:hover{text-decoration:underline;}
+</style>
+</head>
+<body>
+
+<div class="elicit-header">
+  <h1>Scribe</h1>
+</div>
+<div class="wave-line"></div>
+
+<div class="body-row">
+  <div id="overlay" onclick="closeAllPanels()"></div>
+
+  <!-- ── STEP RAIL ── -->
+  <div class="step-rail">
+    <button class="step-btn" id="btn1" onclick="togglePanel(1)" title="Step 1 – Session Details">1<span class="dot"></span></button>
+    <button class="step-btn" id="btn2" onclick="togglePanel(2)" title="Step 2 – Load Audio">2<span class="dot"></span></button>
+    <button class="step-btn" id="btn3" onclick="togglePanel(3)" title="Step 3 – How to Use">3</button>
+    <div class="rail-divider"></div>
+    <button class="step-btn-outline" id="btnA" onclick="togglePanel('A')">About</button>
+    <button class="step-btn-outline" id="btnC" onclick="togglePanel('C')">Cite</button>
+  </div>
+
+  <!-- ── MAIN CONTENT ── -->
+  <div class="main-content">
+    <div class="viewer">
+
+      <!-- Session bar -->
+      <div class="session-bar">
+        <div class="session-name" id="sessionNameDisplay"></div>
+        <div class="file-badge" id="fileBadge" style="display:none"></div>
+        <button class="export-btn" id="exportBtn" disabled onclick="exportCHA()">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1v8M3 6.5l3.5 3.5 3.5-3.5"/><path d="M1 11h11"/></svg>
+          Export .cha
+        </button>
+      </div>
+
+      <!-- Restore notice -->
+      <div class="restore-notice" id="restoreNotice">
+        ⚠️ Utterance data restored from a previous session. Please reload the audio file to enable playback.
+        <button onclick="document.getElementById('restoreNotice').classList.remove('show')">Dismiss</button>
+      </div>
+
+      <!-- Waveform -->
+      <div class="waveform-wrap" id="waveformWrap">
+        <div class="waveform-empty" id="waveformEmpty">Load an audio file to begin</div>
+        <canvas id="waveformCanvas"></canvas>
+        <div class="playhead" id="playhead"></div>
+        <div class="time-display" id="timeDisplay">0:00.000</div>
+      </div>
+
+      <!-- Transport -->
+      <div class="transport-bar">
+        <button class="tBtn" id="playPauseBtn" disabled onclick="togglePlayPause()">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg> Play
+        </button>
+        <button class="tBtn" id="stopTransBtn" disabled onclick="stopAudio()">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor"><rect width="11" height="11" rx="2"/></svg> Stop
+        </button>
+        <button class="tBtn" id="markBtn" disabled onclick="handleMark()" title="Press Enter to mark — first press sets onset, second sets offset">
+          <svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor"><path d="M0 0h2v13H0zM3 6.5l8-5v10z"/></svg> Mark onset
+        </button>
+        <span class="transport-time" id="transportTime">0:00.000</span>
+        <span class="kbd-hint">Space = play/pause &nbsp;|&nbsp; Enter = mark onset → offset</span>
+      </div>
+
+      <!-- Utterance table -->
+      <div class="utt-wrap">
+        <table class="utt-table" id="uttTable">
+          <thead>
+            <tr>
+              <th style="width:24px"></th>
+              <th style="width:28px">#</th>
+              <th style="width:58px">Speaker</th>
+              <th>Utterance</th>
+              <th style="width:82px">Onset (ms)</th>
+              <th style="width:82px">Offset (ms)</th>
+              <th style="width:60px"></th>
+            </tr>
+          </thead>
+          <tbody id="uttBody">
+            <tr id="emptyRow">
+              <td colspan="7" style="text-align:center;padding:18px;font-size:12px;color:var(--muted);font-style:italic;">
+                Load an audio file and press + Add utterance to begin.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Add utterance bar -->
+      <div class="add-bar">
+        <button class="add-btn" id="addUttBtn" onclick="addUtterance()" disabled>+ Add utterance</button>
+        <span class="utt-counter" id="uttCounter"></span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="scribe-footer">
+  MIT License © 2026 Priya Prithiviraj &nbsp;|&nbsp;
+  <a href="https://github.com/priyaprithiviraj" target="_blank">github.com/priyaprithiviraj</a>
+</div>
+
+<!-- ── PANELS ── -->
+
+<div class="slide-panel" id="panel1" style="max-height:90vh;">
+  <div class="panel-label">① Session Details</div>
+  <div class="meta-field">
+    <label class="meta-label" for="sesId">Session ID</label>
+    <input class="meta-input-ro" type="text" id="sesId" oninput="onMetaChange()" autocomplete="off" title="Auto-generated. Edit to override.">
+  </div>
+  <div class="meta-field">
+    <label class="meta-label" for="corpusName">Corpus</label>
+    <input class="meta-input" type="text" id="corpusName" placeholder="e.g. ELICIT_2026" oninput="onMetaChange()" autocomplete="off">
+  </div>
+  <div class="meta-field">
+    <label class="meta-label" for="partId">Participant ID</label>
+    <input class="meta-input" type="text" id="partId" placeholder="e.g. P01" oninput="onMetaChange()" autocomplete="off">
+  </div>
+  <div class="meta-field">
+    <label class="meta-label" for="partAge">Age</label>
+    <input class="meta-input" type="text" id="partAge" placeholder="in years" oninput="onMetaChange()" autocomplete="off">
+  </div>
+  <div class="meta-field">
+    <label class="meta-label" for="partL1">L1</label>
+    <input class="meta-input" type="text" id="partL1" placeholder="e.g. Telugu" oninput="onMetaChange()" autocomplete="off">
+  </div>
+  <div class="meta-field">
+    <label class="meta-label" for="elicitorId">Elicitor ID</label>
+    <input class="meta-input" type="text" id="elicitorId" placeholder="e.g. INV01" oninput="onMetaChange()" autocomplete="off">
+  </div>
+  <div class="meta-field">
+    <label class="meta-label" for="stimSet">Stimulus Set</label>
+    <input class="meta-input" type="text" id="stimSet" placeholder="e.g. The Frog Story" oninput="onMetaChange()" autocomplete="off">
+  </div>
+</div>
+
+<div class="slide-panel" id="panel2">
+  <div class="panel-label">② Load Audio</div>
+  <label class="upload-zone" id="audioUploadZone">
+    <div class="up-icon">🎙️</div>
+    <p>Choose a WAV file</p>
+    <small>Exported from Elicit</small>
+    <input type="file" id="audioLoader" accept="audio/wav,audio/*">
+  </label>
+  <div class="file-status" id="fileStatus"></div>
+</div>
+
+<div class="slide-panel" id="panel3">
+  <div class="panel-label">③ How to use</div>
+  <div class="instr-body">
+    <div class="step-row"><div class="num">1</div><div>Enter session details using button <strong>1</strong>. Load a WAV file using button <strong>2</strong>. The waveform appears automatically. Click anywhere on the waveform to jump to that position.</div></div>
+    <div class="step-row"><div class="num">2</div><div>Press <strong>Play</strong> (or <em>Space</em>) to listen. When you hear an utterance start, press <strong>Mark onset</strong> (or <em>Enter</em>). The button turns purple. When the utterance ends, press again to mark the offset. A new utterance row is created automatically on the first press.</div></div>
+    <div class="step-row"><div class="num">3</div><div>Type the transcript in the utterance row. Edit the speaker code by typing directly — it defaults to CHI. Click any row to make it active; <em>Enter</em> marks apply to the active row.</div></div>
+    <div class="step-row"><div class="num">4</div><div>Edit timestamps directly in the onset/offset fields if needed. Use ▲▼ to reorder rows. Click ▶ on any row to play just that segment.</div></div>
+    <div class="step-row"><div class="num">5</div><div>Press <strong>Export .cha</strong> to download a CLAN-compatible CHAT file with <em>•onset_offset•</em> bullet annotations on each utterance tier.</div></div>
+    <div class="instr-tip">The utterance counter at the bottom tracks total and aligned utterances. SUGAR-based analysis requires 50 utterances.</div>
+  </div>
+</div>
+
+<div class="slide-panel" id="panelA">
+  <div class="panel-label">About</div>
+  <div style="font-size:12px;color:#374151;line-height:1.7;">
+    <p style="margin-bottom:8px;"><strong>Scribe</strong> is a speech transcription tool for creating time-aligned CLAN compliant CHAT transcripts from uploaded audio files.</p>
+    <p style="margin-bottom:8px;">Mark utterance onset and offset against the audio waveform, then export a <em>.cha</em> file with CLAN bullet annotations ready for language sample analysis.</p>
+    <p style="margin-bottom:8px;">Scribe is designed to work with audio exported from <strong>Elicit</strong> but it can work with any audio recording provided they are in .wav file format.</p>
+    <p>Built by <strong>Priya Prithiviraj</strong>, 2026. Version 1.0.<br>
+    <a href="https://github.com/priyaprithiviraj" target="_blank" style="color:#1e293b;">github.com/priyaprithiviraj</a></p>
+  </div>
+</div>
+
+<div class="slide-panel" id="panelC">
+  <div class="panel-label">Cite</div>
+  <div style="font-size:12px;color:#374151;line-height:1.7;">
+    <p style="margin-bottom:10px;">If you use Scribe in your research or adapt it, please cite:</p>
+    <div style="background:#f1f5f9;border-left:3px solid #1e293b;padding:10px 12px;border-radius:0 8px 8px 0;font-size:11.5px;color:#1e293b;line-height:1.8;">
+      Prithiviraj, P. (2026). <em>Scribe: A speech transcription tool</em> [Computer software]. https://priyaprithiviraj.github.io/scribe
+    </div>
+    <button onclick="copyCitation()" style="margin-top:10px;width:100%;padding:7px;background:#1e293b;color:white;border:none;border-radius:7px;font-size:12px;font-family:'Nunito',sans-serif;font-weight:700;cursor:pointer;">Copy citation</button>
+    <div id="copyConfirm" style="text-align:center;font-size:11px;color:#059669;margin-top:5px;min-height:14px;"></div>
+  </div>
+</div>
+
+<div class="autosave-toast" id="autosaveToast">✓ Autosaved</div>
+
+<script>
+/* ── PANELS ── */
+const allPanels = [1, 2, 3, 'A', 'C'];
+let openPanel = null;
+
+function togglePanel(n) {
+  if (openPanel === n) { closeAllPanels(); return; }
+  closeAllPanels(false);
+  openPanel = n;
+  const btn   = document.getElementById('btn' + n);
+  const panel = document.getElementById('panel' + n);
+  const rail  = document.querySelector('.step-rail');
+  const railRect = rail.getBoundingClientRect();
+  const btnRect  = btn.getBoundingClientRect();
+  panel.style.left = (railRect.right + 14) + 'px';
+  const panelH = panel.offsetHeight || 200;
+  const viewH  = window.innerHeight;
+  let top = btnRect.top;
+  if (top + panelH > viewH - 10) top = viewH - panelH - 10;
+  if (top < 10) top = 10;
+  panel.style.top = top + 'px';
+  panel.classList.add('open');
+  btn.classList.add('active');
+  document.getElementById('overlay').classList.add('active');
+}
+
+function closeAllPanels(clearOverlay = true) {
+  allPanels.forEach(n => {
+    document.getElementById('panel' + n).classList.remove('open');
+    document.getElementById('btn' + n).classList.remove('active');
+  });
+  if (clearOverlay) document.getElementById('overlay').classList.remove('active');
+  openPanel = null;
+}
+
+function copyCitation() {
+  const text = "Prithiviraj, P. (2026). Scribe: A speech transcription tool [Computer software]. https://priyaprithiviraj.github.io/scribe";
+  navigator.clipboard.writeText(text).then(() => {
+    const el = document.getElementById('copyConfirm');
+    el.textContent = 'Copied!';
+    setTimeout(() => el.textContent = '', 2000);
+  });
+}
+
+/* ── SESSION METADATA ── */
+function generateSessionId() {
+  const now = new Date();
+  const ts   = now.toISOString().replace(/[-:T]/g,'').slice(0,12);
+  const rand = Math.random().toString(36).slice(2,5).toUpperCase();
+  return `SES-${ts}-${rand}`;
+}
+
+function onMetaChange() {
+  const pid = document.getElementById('partId').value.trim();
+  const disp = document.getElementById('sessionNameDisplay');
+  disp.innerHTML = pid ? `<span>${pid}</span>` : '';
+  const any = ['sesId','corpusName','partId','partAge','partL1','elicitorId','stimSet']
+    .some(id => document.getElementById(id).value.trim());
+  document.getElementById('btn1').classList.toggle('has-data', any);
+  autoSave();
+}
+
+function getField(id) { return document.getElementById(id).value.trim(); }
+
+/* ── AUTOSAVE ── */
+const SAVE_KEY = 'scribe_autosave';
+let toastTimer = null;
+let restoredWithoutAudio = false;
+
+function autoSave() {
+  try {
+    const payload = {
+      sessionId:  getField('sesId'),
+      corpus:     getField('corpusName'),
+      partId:     getField('partId'),
+      age:        getField('partAge'),
+      l1:         getField('partL1'),
+      elicitorId: getField('elicitorId'),
+      stimSet:    getField('stimSet'),
+      utterances,
+      audioName,
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    showToast();
+  } catch(e) {}
+}
+
+function showToast() {
+  const t = document.getElementById('autosaveToast');
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function tryRestore() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    const hasData = d.partId || d.corpus || d.utterances?.length;
+    if (!hasData) return;
+    const when = d.savedAt ? new Date(d.savedAt).toLocaleString() : 'a previous session';
+    if (!confirm(`Restore session data from ${when}?\n\nParticipant: ${d.partId||'—'}  Corpus: ${d.corpus||'—'}\nFile: ${d.audioName||'—'}\n\nNote: you will need to reload the audio file to enable playback.`)) return;
+    const set = (id, val) => { if (val) document.getElementById(id).value = val; };
+    set('sesId', d.sessionId);
+    set('corpusName', d.corpus);
+    set('partId', d.partId);
+    set('partAge', d.age);
+    set('partL1', d.l1);
+    set('elicitorId', d.elicitorId);
+    set('stimSet', d.stimSet);
+    if (d.utterances?.length) {
+      utterances = d.utterances;
+      nextId = Math.max(...utterances.map(u => u.id)) + 1;
+      audioName = d.audioName || '';
+      restoredWithoutAudio = true;
+      document.getElementById('restoreNotice').classList.add('show');
+      if (audioName) {
+        document.getElementById('fileBadge').textContent = audioName + ' (not loaded)';
+        document.getElementById('fileBadge').style.display = '';
+      }
+      renderTable();
+      updateExportBtn();
+      updateCounter();
+    }
+    onMetaChange();
+  } catch(e) {}
+}
+
+/* ── AUDIO ENGINE ── */
+let audioCtx   = null;
+let audioBuffer = null;
+let audioSource = null;
+let audioName   = '';
+let isPlaying   = false;
+let playStartTime = 0;
+let playOffset  = 0;
+let currentPos  = 0;
+let animFrame   = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('sesId').value = generateSessionId();
+  tryRestore();
+  document.getElementById('audioLoader').addEventListener('change', loadAudio);
+  document.addEventListener('keydown', handleKey);
+});
+
+async function loadAudio(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  audioName = file.name;
+  document.getElementById('fileStatus').textContent = 'Loading…';
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const arrayBuffer = await file.arrayBuffer();
+    audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    document.getElementById('fileStatus').textContent =
+      audioName + ' — ' + fmtTime(audioBuffer.duration);
+    document.getElementById('btn2').classList.add('has-data');
+    document.getElementById('fileBadge').textContent = audioName;
+    document.getElementById('fileBadge').style.display = '';
+    document.getElementById('restoreNotice').classList.remove('show');
+    restoredWithoutAudio = false;
+    drawWaveform();
+    enableTransport(true);
+    document.getElementById('addUttBtn').disabled = false;
+    autoSave();
+  } catch(err) {
+    document.getElementById('fileStatus').textContent = 'Error loading file. Please use a WAV file.';
+    console.error(err);
+  }
+}
+
+function drawWaveform() {
+  const canvas = document.getElementById('waveformCanvas');
+  const wrap   = document.getElementById('waveformWrap');
+  canvas.width  = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  const ctx  = canvas.getContext('2d');
+  const data = audioBuffer.getChannelData(0);
+  const step = Math.ceil(data.length / canvas.width);
+  const mid  = canvas.height / 2;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < canvas.width; x++) {
+    let min = 1, max = -1;
+    for (let j = 0; j < step; j++) {
+      const s = data[x * step + j] || 0;
+      if (s < min) min = s;
+      if (s > max) max = s;
+    }
+    ctx.moveTo(x, mid + min * mid * 0.85);
+    ctx.lineTo(x, mid + max * mid * 0.85);
+  }
+  ctx.stroke();
+  canvas.style.display = 'block';
+  document.getElementById('waveformEmpty').style.display = 'none';
+  canvas.onclick = (ev) => {
+    const rect  = canvas.getBoundingClientRect();
+    const ratio = (ev.clientX - rect.left) / rect.width;
+    seekTo(ratio * audioBuffer.duration);
+  };
+}
+
+function enableTransport(on) {
+  ['playPauseBtn','stopTransBtn','markBtn'].forEach(id => {
+    document.getElementById(id).disabled = !on;
+  });
+}
+
+function togglePlayPause() {
+  if (!audioBuffer) return;
+  if (isPlaying) pauseAudio(); else playAudio(currentPos);
+}
+
+function playAudio(fromSec) {
+  if (!audioBuffer) return;
+  if (audioSource) { try { audioSource.stop(); } catch(e){} }
+  audioSource = audioCtx.createBufferSource();
+  audioSource.buffer = audioBuffer;
+  audioSource.connect(audioCtx.destination);
+  playOffset = fromSec; playStartTime = audioCtx.currentTime;
+  audioSource.start(0, fromSec);
+  audioSource.onended = () => {
+    if (isPlaying) { isPlaying = false; updatePlayBtn(); stopTicker(); }
+  };
+  isPlaying = true; updatePlayBtn(); startTicker();
+}
+
+function pauseAudio() {
+  currentPos = getCurrentPos();
+  if (audioSource) { try { audioSource.stop(); } catch(e){} }
+  isPlaying = false; updatePlayBtn(); stopTicker();
+}
+
+function stopAudio() {
+  currentPos = 0;
+  if (audioSource) { try { audioSource.stop(); } catch(e){} }
+  isPlaying = false; updatePlayBtn(); stopTicker();
+  updateTimeDisplay(0); updatePlayhead(0);
+}
+
+function seekTo(sec) {
+  const wasPlaying = isPlaying;
+  if (isPlaying) pauseAudio();
+  currentPos = Math.max(0, Math.min(sec, audioBuffer.duration));
+  updateTimeDisplay(currentPos); updatePlayhead(currentPos);
+  if (wasPlaying) playAudio(currentPos);
+}
+
+function getCurrentPos() {
+  if (!isPlaying) return currentPos;
+  return Math.min(playOffset + (audioCtx.currentTime - playStartTime), audioBuffer.duration);
+}
+
+function startTicker() {
+  stopTicker();
+  function tick() {
+    const pos = getCurrentPos();
+    currentPos = pos;
+    updateTimeDisplay(pos); updatePlayhead(pos);
+    if (isPlaying) animFrame = requestAnimationFrame(tick);
+  }
+  animFrame = requestAnimationFrame(tick);
+}
+
+function stopTicker() {
+  if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+}
+
+function updatePlayBtn() {
+  const btn = document.getElementById('playPauseBtn');
+  btn.innerHTML = isPlaying
+    ? '<svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><rect width="3" height="12"/><rect x="7" width="3" height="12"/></svg> Pause'
+    : '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg> Play';
+}
+
+function updateTimeDisplay(sec) {
+  const fmt = fmtTimeMs(sec);
+  document.getElementById('transportTime').textContent = fmt;
+  document.getElementById('timeDisplay').textContent   = fmt;
+}
+
+function updatePlayhead(sec) {
+  if (!audioBuffer) return;
+  const canvas = document.getElementById('waveformCanvas');
+  const ph = document.getElementById('playhead');
+  ph.style.left = ((sec / audioBuffer.duration) * canvas.clientWidth) + 'px';
+  ph.style.display = 'block';
+}
+
+function playSegment(onsetMs, offsetMs) {
+  if (!audioBuffer) return;
+  const from = onsetMs / 1000, to = offsetMs / 1000;
+  if (isPlaying) pauseAudio();
+  if (audioSource) { try { audioSource.stop(); } catch(e){} }
+  audioSource = audioCtx.createBufferSource();
+  audioSource.buffer = audioBuffer;
+  audioSource.connect(audioCtx.destination);
+  playOffset = from; playStartTime = audioCtx.currentTime;
+  audioSource.start(0, from, to - from);
+  currentPos = from; isPlaying = true; updatePlayBtn(); startTicker();
+  audioSource.onended = () => {
+    isPlaying = false; currentPos = to;
+    updatePlayBtn(); stopTicker();
+    updateTimeDisplay(to); updatePlayhead(to);
+  };
+}
+
+function fmtTime(s) {
+  if (!isFinite(s)) return '0:00';
+  return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+}
+
+function fmtTimeMs(s) {
+  if (!isFinite(s)) return '0:00.000';
+  const m  = Math.floor(s/60), sec = Math.floor(s%60);
+  const ms = Math.round((s - Math.floor(s))*1000);
+  return `${m}:${String(sec).padStart(2,'0')}.${String(ms).padStart(3,'0')}`;
+}
+
+/* ── MARK LOGIC (single Enter key, onset → offset) ── */
+// markState per row: 'none' | 'onset_set'
+let markingRowId = null;  // which row is mid-mark (onset set, waiting for offset)
+
+function handleMark() {
+  if (!audioBuffer) return;
+  const ms = Math.round(getCurrentPos() * 1000);
+
+  if (markingRowId === null) {
+    // First press — mark onset, auto-create row if needed
+    let u;
+    if (activeRow !== null) {
+      u = utterances.find(u => u.id === activeRow);
+      // If this row already has both timestamps, create a new row instead
+      if (u && u.onset !== null && u.offset !== null) u = null;
+    }
+    if (!u) {
+      u = { id: nextId++, speaker: lastSpeaker(), text: '', onset: null, offset: null };
+      utterances.push(u);
+      renderTable();
+      setActiveRow(u.id);
+    }
+    u.onset = ms;
+    markingRowId = u.id;
+    updateMarkBtn(true);
+    renderTable();
+    setActiveRow(u.id);
+    autoSave();
+  } else {
+    // Second press — mark offset on the same row
+    const u = utterances.find(u => u.id === markingRowId);
+    if (u) {
+      u.offset = Math.max(ms, (u.onset || 0) + 50); // ensure offset > onset
+      renderTable();
+      setActiveRow(u.id);
+      updateExportBtn();
+      updateCounter();
+      autoSave();
+      // Focus transcript input for immediate typing
+      const input = document.getElementById('uttText_' + u.id);
+      if (input) input.focus();
+    }
+    markingRowId = null;
+    updateMarkBtn(false);
+  }
+}
+
+function lastSpeaker() {
+  if (!utterances.length) return 'CHI';
+  return utterances[utterances.length - 1].speaker;
+}
+
+function updateMarkBtn(waitingForOffset) {
+  const btn = document.getElementById('markBtn');
+  if (waitingForOffset) {
+    btn.classList.add('marking-offset');
+    btn.innerHTML = '<svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor"><path d="M9 0h2v13H9zM8 6.5L0 1.5v10z"/></svg> Mark offset';
+  } else {
+    btn.classList.remove('marking-offset');
+    btn.innerHTML = '<svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor"><path d="M0 0h2v13H0zM3 6.5l8-5v10z"/></svg> Mark onset';
+  }
+}
+
+/* ── UTTERANCE TABLE ── */
+let utterances = [];
+let activeRow  = null;
+let nextId     = 1;
+
+function addUtterance() {
+  const utt = { id: nextId++, speaker: lastSpeaker(), text: '', onset: null, offset: null };
+  utterances.push(utt);
+  renderTable();
+  setActiveRow(utt.id);
+  const input = document.getElementById('uttText_' + utt.id);
+  if (input) input.focus();
+  updateCounter();
+  updateExportBtn();
+  autoSave();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('uttBody');
+  if (!utterances.length) {
+    tbody.innerHTML = `<tr id="emptyRow"><td colspan="7" style="text-align:center;padding:18px;font-size:12px;color:var(--muted);font-style:italic;">Load an audio file and press + Add utterance, or press Play then Enter to begin.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = utterances.map((u, i) => {
+    const onsetVal  = u.onset  !== null ? u.onset  : '';
+    const offsetVal = u.offset !== null ? u.offset : '';
+    const onsetClass  = u.onset  !== null ? 'ts-edit set' : 'ts-edit';
+    const offsetClass = u.offset !== null ? 'ts-edit set' : 'ts-edit';
+    const canPlay = u.onset !== null && u.offset !== null;
+    const rowClass = u.id === activeRow ? 'active-row' : '';
+    return `<tr class="${rowClass}" id="row_${u.id}" onclick="setActiveRow(${u.id})">
+      <td style="text-align:center;">
+        <div style="display:flex;flex-direction:column;gap:1px;">
+          <button class="row-btn up-btn" title="Move up" onclick="event.stopPropagation();moveUtt(${u.id},-1)" ${i===0?'disabled style="opacity:.2"':''}>▲</button>
+          <button class="row-btn dn-btn" title="Move down" onclick="event.stopPropagation();moveUtt(${u.id},1)" ${i===utterances.length-1?'disabled style="opacity:.2"':''}>▼</button>
+        </div>
+      </td>
+      <td style="text-align:center;color:var(--muted);font-size:11px;">${i+1}</td>
+      <td>
+        <input class="spk-input" type="text" id="uttSpk_${u.id}"
+          value="${escHtml(u.speaker)}"
+          maxlength="6"
+          oninput="updateSpeaker(${u.id},this.value.toUpperCase());this.value=this.value.toUpperCase();"
+          onclick="event.stopPropagation()">
+      </td>
+      <td><input class="utt-input" type="text" id="uttText_${u.id}"
+        value="${escHtml(u.text)}"
+        placeholder="Type utterance…"
+        oninput="updateText(${u.id},this.value)"
+        onclick="setActiveRow(${u.id})"></td>
+      <td><input class="${onsetClass}" type="number" id="uttOnset_${u.id}"
+        value="${onsetVal}" placeholder="—"
+        oninput="updateTs(${u.id},'onset',this.value)"
+        onclick="event.stopPropagation()" min="0"></td>
+      <td><input class="${offsetClass}" type="number" id="uttOffset_${u.id}"
+        value="${offsetVal}" placeholder="—"
+        oninput="updateTs(${u.id},'offset',this.value)"
+        onclick="event.stopPropagation()" min="0"></td>
+      <td style="display:flex;gap:1px;align-items:center;">
+        <button class="row-btn play-seg" title="${canPlay?'Play segment':'No timestamps yet'}"
+          onclick="event.stopPropagation();${canPlay?`playSegment(${u.onset},${u.offset})`:''};"
+          ${canPlay?'':'disabled style="opacity:.3"'}>▶</button>
+        <button class="row-btn del-row" title="Delete" onclick="event.stopPropagation();deleteUtt(${u.id})">×</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setActiveRow(id) {
+  activeRow = id;
+  document.querySelectorAll('.utt-table tr').forEach(r => r.classList.remove('active-row'));
+  const row = document.getElementById('row_' + id);
+  if (row) {
+    row.classList.add('active-row');
+    row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function updateSpeaker(id, val) {
+  const u = utterances.find(u => u.id === id);
+  if (u) { u.speaker = val || 'CHI'; autoSave(); }
+}
+
+function updateText(id, val) {
+  const u = utterances.find(u => u.id === id);
+  if (u) { u.text = val; autoSave(); }
+}
+
+function updateTs(id, field, val) {
+  const u = utterances.find(u => u.id === id);
+  if (!u) return;
+  const n = parseInt(val);
+  u[field] = isNaN(n) ? null : n;
+  // Update input style
+  const el = document.getElementById(`utt${field==='onset'?'Onset':'Offset'}_${id}`);
+  if (el) el.className = u[field] !== null ? 'ts-edit set' : 'ts-edit';
+  updateExportBtn();
+  updateCounter();
+  autoSave();
+}
+
+function deleteUtt(id) {
+  if (markingRowId === id) { markingRowId = null; updateMarkBtn(false); }
+  utterances = utterances.filter(u => u.id !== id);
+  if (activeRow === id) activeRow = utterances.length ? utterances[utterances.length-1].id : null;
+  renderTable();
+  updateExportBtn();
+  updateCounter();
+  autoSave();
+}
+
+function moveUtt(id, dir) {
+  const i = utterances.findIndex(u => u.id === id);
+  const j = i + dir;
+  if (j < 0 || j >= utterances.length) return;
+  [utterances[i], utterances[j]] = [utterances[j], utterances[i]];
+  renderTable();
+  setActiveRow(id);
+  autoSave();
+}
+
+function updateExportBtn() {
+  const hasAligned = utterances.some(u => u.onset !== null && u.offset !== null);
+  document.getElementById('exportBtn').disabled = !hasAligned;
+}
+
+function updateCounter() {
+  const total   = utterances.length;
+  const aligned = utterances.filter(u => u.onset !== null && u.offset !== null).length;
+  const el = document.getElementById('uttCounter');
+  if (!total) { el.textContent = ''; return; }
+  el.textContent = `${total} utterance${total!==1?'s':''} — ${aligned} aligned`;
+  if (total >= 50) el.textContent += ' ✓ 50+';
+}
+
+function handleKey(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+    // Allow Enter in transcript input to mark if audio is loaded
+    if (e.code === 'Enter' && e.target.classList.contains('utt-input')) {
+      e.preventDefault(); handleMark(); return;
+    }
+    if (e.code !== 'Space') return;
+  }
+  if (e.code === 'Space')  { e.preventDefault(); togglePlayPause(); }
+  if (e.code === 'Enter')  { e.preventDefault(); handleMark(); }
+}
+
+/* ── CHAT EXPORT ── */
+function exportCHA() {
+  const pid    = getField('partId')     || 'PAR';
+  const corpus = getField('corpusName') || 'Scribe';
+  const l1     = getField('partL1')     || 'und';
+  const age    = getField('partAge');
+  const elicit = getField('elicitorId') || 'INV';
+  const stim   = getField('stimSet');
+  const sesId  = getField('sesId');
+  const today  = new Date().toLocaleDateString('en-GB',
+    {day:'2-digit',month:'short',year:'numeric'}).replace(/ /g,'-');
+  const chatAge   = age ? age + ';' : '';
+  const safe      = pid.replace(/[^a-z0-9_\-]/gi,'_');
+  const mediaName = audioName ? audioName.replace(/\.wav$/i,'') : safe;
+
+  // Sort utterances by onset before export
+  const sorted = [...utterances].sort((a,b) => {
+    if (a.onset === null && b.onset === null) return 0;
+    if (a.onset === null) return 1;
+    if (b.onset === null) return -1;
+    return a.onset - b.onset;
+  });
+
+  const header = [
+    '@UTF8',
+    '@Begin',
+    `@Languages:\t${l1}`,
+    `@Corpus:\t${corpus}`,
+    sesId   ? `@Comment:\tSession ID: ${sesId}` : null,
+    `@Participants:\tCHI ${pid} Child, ${elicit} Investigator Investigator`,
+    `@ID:\t${l1}|${corpus}|CHI|${chatAge}||unspecified|||Child|||`,
+    `@ID:\t${l1}|${corpus}|${elicit}|||||Investigator|||`,
+    `@Media:\t${mediaName}, audio`,
+    `@Date:\t${today}`,
+    stim    ? `@Situation:\t${stim}` : null,
+    stim    ? `@Comment:\t${stim}` : null,
+    `@Comment:\tAligned with Scribe v1.0 — https://priyaprithiviraj.github.io/scribe`,
+    '',
+  ].filter(l => l !== null).join('\n');
+
+  const uttLines = sorted.map(u => {
+    const text   = (u.text || '').trim() || '.';
+    const bullet = (u.onset !== null && u.offset !== null)
+      ? ` \u0015${u.onset}_${u.offset}\u0015` : '';
+    return `*${u.speaker}:\t${text} .${bullet}`;
+  }).join('\n');
+
+  const content = header + uttLines + '\n\n@End\n';
+  const blob = new Blob([content], { type: 'text/plain' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = `${safe}.cha`; a.click();
+  URL.revokeObjectURL(url);
+  try { localStorage.removeItem(SAVE_KEY); } catch(e) {}
+}
+</script>
+
+</body>
+</html>
